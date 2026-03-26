@@ -1,0 +1,16 @@
+# Web Code_Aster — cluster namespace
+# Apply once per environment (dev/staging/prod use distinct names or labels).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: web-code-aster
+  labels:
+    app.kubernetes.io/name: web-code-aster
+    app.kubernetes.io/part-of: fea-platform
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+  annotations:
+    description: >
+      Isolated namespace for Web Code_Aster frontend, API, workers, data stores,
+      and ingress. NetworkPolicies and resource quotas should be layered per cluster policy.

@@ -1,0 +1,65 @@
+# ── Dependencies ──────────────────────────────────────────
+node_modules/
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+
+# ── Environment / secrets ─────────────────────────────────
+.env
+.env.local
+.env.*.local
+backend/.env
+frontend/.env.local
+*.pem
+*.key
+credentials.json
+
+# ── Python ────────────────────────────────────────────────
+**/__pycache__/
+*.py[cod]
+*.egg-info/
+**/.pytest_cache/
+*.egg
+dist/
+build/
+*.so
+.venv/
+venv/
+env/
+
+# ── Data / runtime ────────────────────────────────────────
+backend/data/
+data/
+*.db
+*.sqlite
+*.sqlite3
+*.med
+*.rmed
+
+# ── Build artifacts ───────────────────────────────────────
+gpu_engine/build/
+*.o
+*.obj
+*.a
+*.lib
+*.dll
+*.exe
+*.out
+
+# ── IDE / OS ──────────────────────────────────────────────
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+Thumbs.db
+.DS_Store
+
+# ── Vendored upstream Code_Aster (too large for GitHub) ──
+Code_Aster/
+
+# ── Misc ──────────────────────────────────────────────────
+*.log
+coverage/
+.nyc_output/
+htmlcov/

@@ -1,0 +1,155 @@
+# Release deployment — tag-driven image publish and Kubernetes rollout with smoke checks.
+name: Deploy
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_PREFIX: ${{ github.repository_owner }}/web-code-aster
+
+jobs:
+  build-and-push:
+    name: Build and push images
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      backend_image: ${{ steps.meta.outputs.backend_image }}
+      celery_image: ${{ steps.meta.outputs.celery_image }}
+      frontend_image: ${{ steps.meta.outputs.frontend_image }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Parse tag
+        id: meta
+        run: |
+          TAG="${GITHUB_REF#refs/tags/}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          OWNER_LC=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          echo "backend_image=${{ env.REGISTRY }}/$OWNER_LC/web-code-aster-backend:$TAG" >> "$GITHUB_OUTPUT"
+          echo "celery_image=${{ env.REGISTRY }}/$OWNER_LC/web-code-aster-celery:$TAG" >> "$GITHUB_OUTPUT"
+          echo "frontend_image=${{ env.REGISTRY }}/$OWNER_LC/web-code-aster-frontend:$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push backend
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./docker/Dockerfile.backend
+          push: true
+          tags: ${{ steps.meta.outputs.backend_image }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+
+      - name: Build and push Celery
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./docker/Dockerfile.celery
+          push: true
+          tags: ${{ steps.meta.outputs.celery_image }}
+
+      - name: Build and push frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./docker/Dockerfile.frontend
+          push: true
+          tags: ${{ steps.meta.outputs.frontend_image }}
+          build-args: |
+            NEXTAUTH_SECRET=${{ secrets.NEXTAUTH_SECRET }}
+            NEXTAUTH_URL=${{ vars.NEXTAUTH_URL }}
+            NEXT_PUBLIC_API_BASE_URL=${{ vars.NEXT_PUBLIC_API_BASE_URL }}
+
+  deploy-k8s:
+    name: Apply Kubernetes manifests
+    runs-on: ubuntu-latest
+    needs: [build-and-push]
+    if: github.ref_type == 'tag'
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install kubectl
+        uses: azure/setup-kubectl@v4
+        with:
+          version: v1.29.0
+
+      - name: Configure kubeconfig
+        run: |
+          echo "${{ secrets.KUBECONFIG_B64 }}" | base64 -d > "$RUNNER_TEMP/kubeconfig"
+          echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
+
+      - name: Update image tags in manifests (kustomize-style inline)
+        env:
+          TAG: ${{ needs.build-and-push.outputs.tag }}
+          BACKEND: ${{ needs.build-and-push.outputs.backend_image }}
+          CELERY: ${{ needs.build-and-push.outputs.celery_image }}
+          FRONTEND: ${{ needs.build-and-push.outputs.frontend_image }}
+        run: |
+          set -euo pipefail
+          for f in k8s/backend-deployment.yaml k8s/celery-deployment.yaml k8s/frontend-deployment.yaml; do
+            sed -i.bak \
+              -e "s|ghcr.io/your-org/web-code-aster-backend:.*|${BACKEND}|g" \
+              -e "s|ghcr.io/your-org/web-code-aster-celery:.*|${CELERY}|g" \
+              -e "s|ghcr.io/your-org/web-code-aster-frontend:.*|${FRONTEND}|g" \
+              "$f" || true
+          done
+
+      - name: Apply manifests
+        run: |
+          kubectl apply -f k8s/namespace.yaml
+          kubectl apply -f k8s/configmap.yaml
+          kubectl apply -f k8s/secrets.yaml
+          kubectl apply -f k8s/postgres-deployment.yaml
+          kubectl apply -f k8s/redis-deployment.yaml
+          kubectl apply -f k8s/backend-deployment.yaml
+          kubectl apply -f k8s/celery-deployment.yaml
+          kubectl apply -f k8s/frontend-deployment.yaml
+          kubectl apply -f k8s/ingress.yaml
+          kubectl apply -f k8s/hpa.yaml
+          kubectl rollout status deployment/backend -n web-code-aster --timeout=300s
+          kubectl rollout status deployment/frontend -n web-code-aster --timeout=300s
+          kubectl rollout status deployment/celery-worker -n web-code-aster --timeout=300s
+
+  smoke-test:
+    name: Post-deploy health check
+    runs-on: ubuntu-latest
+    needs: [deploy-k8s]
+    steps:
+      - name: Hit public health endpoint
+        env:
+          HEALTH_URL: ${{ vars.DEPLOY_HEALTH_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${HEALTH_URL:-}" ]; then
+            echo "DEPLOY_HEALTH_URL not set; skipping remote check."
+            exit 0
+          fi
+          for i in $(seq 1 30); do
+            code=$(curl -sS -o /tmp/h.json -w "%{http_code}" "$HEALTH_URL" || true)
+            if [ "$code" = "200" ]; then
+              echo "Health OK"
+              cat /tmp/h.json
+              exit 0
+            fi
+            echo "Attempt $i: HTTP $code"
+            sleep 10
+          done
+          echo "Health check failed"
+          exit 1

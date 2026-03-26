@@ -1,0 +1,31 @@
+# Next.js 14 — standalone server (Node). Nginx can terminate TLS at ingress; this serves HTTP on 8080.
+FROM node:20-alpine AS deps
+WORKDIR /app
+COPY frontend/package.json frontend/package-lock.json* ./
+RUN npm ci
+
+FROM node:20-alpine AS builder
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY frontend .
+ENV NEXT_TELEMETRY_DISABLED=1
+ARG NEXTAUTH_SECRET=build-placeholder-secret-min-32-chars!!
+ARG NEXTAUTH_URL=http://localhost:3000
+ARG NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
+ENV NEXTAUTH_SECRET=$NEXTAUTH_SECRET \
+    NEXTAUTH_URL=$NEXTAUTH_URL \
+    NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL
+RUN npm run build
+
+FROM node:20-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production \
+    PORT=8080 \
+    HOSTNAME=0.0.0.0
+RUN addgroup --system --gid 101 nodeapp && adduser --system --uid 101 --ingroup nodeapp nodeapp
+COPY --from=builder --chown=nodeapp:nodeapp /app/.next/standalone ./
+COPY --from=builder --chown=nodeapp:nodeapp /app/.next/static ./.next/static
+COPY --from=builder --chown=nodeapp:nodeapp /app/public ./public
+USER nodeapp
+EXPOSE 8080
+CMD ["node", "server.js"]

@@ -1,0 +1,57 @@
+# Non-secret application configuration — tune per environment via overlays or Helm.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+  namespace: web-code-aster
+  labels:
+    app.kubernetes.io/name: web-code-aster
+    app.kubernetes.io/component: config
+data:
+  APP_NAME: "Web Code_Aster API"
+  APP_VERSION: "1.0.0"
+  DEBUG: "false"
+  LOG_LEVEL: "INFO"
+  CORS_ORIGINS: '["https://app.example.com"]'
+  # GPU routing — backend/celery read these; workers need NVIDIA device plugin
+  GPU_ENABLED: "true"
+  GPU_DEVICE_INDEX: "0"
+  GPU_MEMORY_FRACTION: "0.85"
+  # Database pool (async SQLAlchemy)
+  DATABASE_POOL_SIZE: "20"
+  DATABASE_MAX_OVERFLOW: "40"
+  DATABASE_ECHO: "false"
+  # Redis client
+  REDIS_MAX_CONNECTIONS: "100"
+  # Celery
+  CELERY_TASK_DEFAULT_QUEUE: "codeaster"
+  CELERY_WORKER_CONCURRENCY: "4"
+  # Upload / project paths inside container images
+  UPLOAD_DIR: "/app/data/uploads"
+  PROJECT_DIR: "/app/data/projects"
+  TEMP_DIR: "/app/data/tmp"
+  LOG_DIR: "/app/data/logs"
+  ASTER_ROOT: "/opt/aster"
+  # Feature flags
+  ENABLE_WEBSOCKET_PROGRESS: "true"
+  ENABLE_RESULT_H5_EXPORT: "true"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: frontend-runtime-env
+  namespace: web-code-aster
+  labels:
+    app.kubernetes.io/name: frontend
+    app.kubernetes.io/component: config
+data:
+  NODE_ENV: "production"
+  NEXT_PUBLIC_APP_NAME: "Web Code_Aster"
+  NEXT_PUBLIC_API_BASE_URL: "https://api.example.com"
+  NEXT_PUBLIC_WS_URL: "wss://api.example.com/ws"
+  NEXTAUTH_URL: "https://app.example.com"
+  NEXTAUTH_TRUST_HOST: "true"
+  NEXT_PUBLIC_ENABLE_GPU_UI: "true"
+  NEXT_PUBLIC_DEFAULT_SOLVER_RTOL: "1e-8"
+  NEXT_PUBLIC_DEFAULT_SOLVER_MAX_ITER: "5000"
+  NEXT_PUBLIC_ANALYSIS_POLL_MS: "2000"

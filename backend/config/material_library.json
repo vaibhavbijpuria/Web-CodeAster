@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "categories": {
+    "metals": ["Steel S355", "Steel AISI 304", "Aluminum 6061-T6", "Titanium Ti-6Al-4V", "Copper C11000"],
+    "polymers": ["ABS Generic", "Polycarbonate Generic"],
+    "composites": ["Carbon/Epoxy UD"],
+    "thermal": ["Air (thermal)", "Water (thermal)"],
+    "concrete": ["Concrete C30"]
+  },
+  "materials": [
+    {
+      "name": "Steel S355",
+      "type": "elastic",
+      "category": "metals",
+      "properties": { "E": 210000000000.0, "nu": 0.3, "rho": 7850.0 },
+      "temperature_dependent": [
+        { "T": 293.15, "E": 210000000000.0, "nu": 0.3 },
+        { "T": 373.15, "E": 200000000000.0, "nu": 0.3 },
+        { "T": 573.15, "E": 170000000000.0, "nu": 0.3 }
+      ]
+    },
+    {
+      "name": "Steel AISI 304",
+      "type": "elastic",
+      "category": "metals",
+      "properties": { "E": 193000000000.0, "nu": 0.29, "rho": 8000.0 }
+    },
+    {
+      "name": "Aluminum 6061-T6",
+      "type": "elastic",
+      "category": "metals",
+      "properties": { "E": 68900000000.0, "nu": 0.33, "rho": 2700.0 }
+    },
+    {
+      "name": "Titanium Ti-6Al-4V",
+      "type": "elastic",
+      "category": "metals",
+      "properties": { "E": 113800000000.0, "nu": 0.342, "rho": 4430.0 }
+    },
+    {
+      "name": "Copper C11000",
+      "type": "elastic",
+      "category": "metals",
+      "properties": { "E": 117000000000.0, "nu": 0.34, "rho": 8960.0 }
+    },
+    {
+      "name": "ABS Generic",
+      "type": "elastic",
+      "category": "polymers",
+      "properties": { "E": 2300000000.0, "nu": 0.35, "rho": 1050.0 }
+    },
+    {
+      "name": "Polycarbonate Generic",
+      "type": "elastic",
+      "category": "polymers",
+      "properties": { "E": 2400000000.0, "nu": 0.37, "rho": 1200.0 }
+    },
+    {
+      "name": "Carbon/Epoxy UD",
+      "type": "elastic_orthotropic",
+      "category": "composites",
+      "properties": {
+        "EX": 150000000000.0,
+        "EY": 9000000000.0,
+        "EZ": 9000000000.0,
+        "NUXY": 0.28,
+        "NUYZ": 0.35,
+        "NUXZ": 0.28,
+        "GXY": 5000000000.0,
+        "GYZ": 3200000000.0,
+        "GXZ": 5000000000.0,
+        "rho": 1600.0
+      }
+    },
+    {
+      "name": "Concrete C30",
+      "type": "elastic",
+      "category": "concrete",
+      "properties": { "E": 30000000000.0, "nu": 0.2, "rho": 2400.0 }
+    },
+    {
+      "name": "Air (thermal)",
+      "type": "thermal",
+      "category": "thermal",
+      "properties": { "lambda": 0.026, "rho_cp": 1005.0 }
+    },
+    {
+      "name": "Water (thermal)",
+      "type": "thermal",
+      "category": "thermal",
+      "properties": { "lambda": 0.6, "rho_cp": 4186000.0 }
+    }
+  ]
+}
